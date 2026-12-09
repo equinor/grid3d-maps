@@ -48,6 +48,7 @@ dependencies = [
     "fmu-config",
     "fmu-dataio>=2.26.0",
     "numpy",
+    "pydantic>=2",
     "pyyaml",
     "xtgeo>=2.20.7",
     "xtgeoviz",
