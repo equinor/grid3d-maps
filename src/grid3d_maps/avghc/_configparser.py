@@ -7,6 +7,7 @@ import sys
 
 import yaml
 
+from grid3d_maps.avghc._configmodels import ZonationSettings, config_model
 from grid3d_maps.avghc._loader import ConstructorError, FMUYamlSafeLoader
 
 logger = logging.getLogger(__name__)
@@ -372,109 +373,28 @@ def yconfig_override(config, args, appname):
 
 
 def yconfig_set_defaults(config, appname):
-    """Override the YAML config with defaults where missing input."""
+    """Validate the YAML config, and set defaults where input is missing.
+
+    Both the validation and the defaults are defined by the models in _configmodels.
+    """
 
     newconfig = copy.deepcopy(config)
 
-    # some defaults if data is missing...
-    if "title" not in newconfig:
-        newconfig["title"] = "SomeField"
-
-    if "computesettings" not in newconfig:
-        newconfig["computesettings"] = {}
-
-    if "plotsettings" not in newconfig:
-        newconfig["plotsettings"] = {}
-
-    if "zonation" not in newconfig:
-        newconfig["zonation"] = {}
-
-    if "mapsettings" not in newconfig:
-        newconfig["mapsettings"] = None
-
-    if "output" not in newconfig:
-        newconfig["output"] = {}
-
-    if "mapfile" not in newconfig["output"]:
-        newconfig["output"]["mapfile"] = "hc_thickness"
-
-    if "plotfile" not in newconfig["output"]:
-        newconfig["output"]["plotfile"] = None
-
-    if "legacydateformat" not in newconfig["output"]:
-        newconfig["output"]["legacydateformat"] = False
-
-    if "mapfolder" not in newconfig["output"]:
-        newconfig["output"]["mapfolder"] = "fmu-dataio"  # Was /tmp
-
-    if "plotfolder" not in newconfig["output"]:
-        newconfig["output"]["plotfolder"] = None
-
-    if "tag" not in newconfig["output"]:
-        newconfig["output"]["tag"] = None
-
-    if "prefix" not in newconfig["output"]:
-        newconfig["output"]["prefix"] = None
-
-    if "lowercase" not in newconfig["output"]:
-        newconfig["output"]["lowercase"] = True
-
-    if "tuning" not in newconfig["computesettings"]:
-        newconfig["computesettings"]["tuning"] = {}
-
-    if "mask_zeros" not in newconfig["computesettings"]:
-        newconfig["computesettings"]["mask_zeros"] = False
-
-    if "zname" not in newconfig["zonation"]:
-        newconfig["zonation"]["zname"] = "all"
-
-    if "yamlfile" not in newconfig["zonation"]:
-        newconfig["zonation"]["yamlfile"] = None
-
-    if "zonefile" not in newconfig["zonation"]:
-        newconfig["zonation"]["zonefile"] = None
-
-    if "zone_avg" not in newconfig["computesettings"]["tuning"]:
-        newconfig["computesettings"]["tuning"]["zone_avg"] = False
-
-    if "coarsen" not in newconfig["computesettings"]["tuning"]:
-        newconfig["computesettings"]["tuning"]["coarsen"] = 1
+    settings = config_model(appname).model_validate(config)
+    settings.apply_defaults(newconfig)
 
     if appname == "grid3d_hc_thickness":
         if "dates" not in newconfig["input"]:
-            if newconfig["computesettings"]["mode"] in "rock":
+            # as before, the mode has no default at this point; it must be given
+            if config.get("computesettings", {})["mode"] in "rock":
                 logger.info('No date give, probably OK since "rock" mode)')
             else:
                 logger.warning('Warning: No date given, set date to "unknowndate")')
 
             newconfig["input"]["dates"] = ["unknowndate"]
 
-        if "mode" not in newconfig["computesettings"]:
-            newconfig["computesettings"]["mode"] = "oil"
-
-        if "method" not in newconfig["computesettings"]:
-            newconfig["computesettings"]["method"] = "use_poro"
-
-        if "unit" not in newconfig["computesettings"]:
-            newconfig["computesettings"]["unit"] = "m"
-
-        if "mask_outside" not in newconfig["computesettings"]:
-            newconfig["computesettings"]["mask_outside"] = False
-
-        if "shc_interval" not in newconfig["computesettings"]:
-            newconfig["computesettings"]["shc_interval"] = [0.0001, 1.0]
-
-        if "critmode" not in newconfig["computesettings"]:
-            newconfig["computesettings"]["critmode"] = None
-
         if newconfig["computesettings"]["critmode"] is False:
             newconfig["computesettings"]["critmode"] = None
-
-        if "zone" not in newconfig["computesettings"]:
-            newconfig["computesettings"]["zone"] = False
-
-        if "all" not in newconfig["computesettings"]:
-            newconfig["computesettings"]["all"] = True
 
         # be generic if direct calculation is applied
         xlist = ("stooip", "goip", "hcpv", "stoiip", "giip")
@@ -506,6 +426,9 @@ def yconfig_addons(config, appname):
             newconfig["zonation"]["zranges"] = zconfig["zranges"]
         if "superranges" in zconfig:
             newconfig["zonation"]["superranges"] = zconfig["superranges"]
+
+        # the zonation from file shall be as valid as zonation given in the config
+        ZonationSettings.model_validate(newconfig["zonation"])
 
     logger.info(f"Add configuration to {appname}")
 

@@ -85,6 +85,22 @@ file, e.g. as:
 Note that dates and diffdates are two separate lists
 
 
+-----------------------------
+Validation of the config file
+-----------------------------
+
+The settings in the YAML file are validated before any data is read. If a setting
+has a wrong type or lacks required information, the script stops with a message that
+tells which setting is wrong, e.g.::
+
+   1 validation error for HcThicknessConfig
+   computesettings.zone
+     Input should be a valid boolean
+
+Values are not converted, so e.g. a quoted ``"yes"`` is not a valid boolean.
+Settings that are unknown to the scripts are not validated.
+
+
 --------------------------------
 Using fmu-dataio for SUMO output
 --------------------------------
